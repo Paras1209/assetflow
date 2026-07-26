@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   CalendarCheck,
   CheckCircle2,
   Clock,
@@ -88,7 +87,6 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
         endTime: endIso,
         purpose
       });
-
       setIsBookModalOpen(false);
       setPurpose('');
       fetchData();
@@ -107,7 +105,7 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
   };
 
   const handleCancelBooking = async (bookingId: string) => {
-    if (!confirm('Are you sure you want to cancel this booking slot?')) return;
+    if (!confirm('Cancel this booking?')) return;
     try {
       await api.cancelBooking(bookingId);
       fetchData();
@@ -160,205 +158,154 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
             <CalendarCheck className="w-7 h-7 text-slate-800" /> Shared Resource Booking
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Reserve meeting rooms, vehicles, and equipment with mathematical overlap validation.
+            Reserve meeting rooms, vehicles, and equipment with overlap validation.
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           {hasRole(['admin', 'asset_manager']) && (
             <button
-              id="btn-add-resource-modal"
               onClick={() => setIsNewResourceOpen(true)}
-              className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold rounded-xl flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" /> Add Resource
             </button>
           )}
-
           <button
-            id="btn-open-book-modal"
-            onClick={() => {
-              setOverlapError(null);
-              setIsBookModalOpen(true);
-            }}
-            className="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-colors flex items-center gap-2 shadow-xs"
+            onClick={() => { setOverlapError(null); setIsBookModalOpen(true); }}
+            className="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 flex items-center gap-2 shadow-xs"
           >
             <CalendarCheck className="w-4 h-4" /> Book Time Slot
           </button>
         </div>
       </div>
 
-      {/* Resource Type Filter Tabs */}
+      {/* Resource Type Filters */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2 text-xs font-semibold">
-        <button
-          onClick={() => setSelectedResourceType('')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            selectedResourceType === '' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          All Resources ({resources.length})
+        <button onClick={() => setSelectedResourceType('')} className={`px-3 py-1.5 rounded-lg ${selectedResourceType === '' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          All ({resources.length})
         </button>
-        <button
-          onClick={() => setSelectedResourceType('room')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            selectedResourceType === 'room' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Meeting Rooms
+        <button onClick={() => setSelectedResourceType('room')} className={`px-3 py-1.5 rounded-lg ${selectedResourceType === 'room' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          Rooms
         </button>
-        <button
-          onClick={() => setSelectedResourceType('vehicle')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            selectedResourceType === 'vehicle' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Fleet Vehicles
+        <button onClick={() => setSelectedResourceType('vehicle')} className={`px-3 py-1.5 rounded-lg ${selectedResourceType === 'vehicle' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          Vehicles
         </button>
-        <button
-          onClick={() => setSelectedResourceType('equipment')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            selectedResourceType === 'equipment' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Lab Equipment
+        <button onClick={() => setSelectedResourceType('equipment')} className={`px-3 py-1.5 rounded-lg ${selectedResourceType === 'equipment' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          Equipment
         </button>
       </div>
 
-      {/* Grid of Shared Resources & Bookings Timeline */}
+      {/* Content */}
       {loading ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
           <RefreshCw className="w-8 h-8 text-slate-400 animate-spin mx-auto mb-2" />
-          <p className="text-sm font-medium text-slate-600">Loading resources and schedules...</p>
+          <p className="text-sm font-medium text-slate-600">Loading resources...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Resources List */}
+          {/* Left: Resources List */}
           <div className="space-y-3">
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Bookable Inventory</h2>
-            {filteredResources.map(res => {
-              const resBookings = bookings.filter(b => b.resourceId === res.id && b.status !== 'cancelled');
-              return (
-                <div
-                  key={res.id}
-                  onClick={() => setSelectedResourceId(res.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    selectedResourceId === res.id
-                      ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-600/20 shadow-xs'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{res.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">{res.location} {res.capacity ? `• Cap: ${res.capacity}` : ''}</p>
+            {filteredResources.length === 0 ? (
+              <p className="text-sm text-slate-500 p-4 bg-white rounded-xl border border-dashed">No resources found.</p>
+            ) : (
+              filteredResources.map(res => {
+                const resBookings = bookings.filter(b => b.resourceId === res.id && b.status !== 'cancelled');
+                return (
+                  <div
+                    key={res.id}
+                    onClick={() => setSelectedResourceId(res.id)}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                      selectedResourceId === res.id
+                        ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-600/20 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{res.name}</h3>
+                        <p className="text-xs text-slate-500 mt-0.5">{res.location} {res.capacity ? `• Cap: ${res.capacity}` : ''}</p>
+                      </div>
+                      {getResourceTypeBadge(res.type)}
                     </div>
-                    {getResourceTypeBadge(res.type)}
+                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                      <span className="flex items-center gap-1 font-medium">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" /> {resBookings.length} Bookings
+                      </span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSelectedResourceId(res.id); setOverlapError(null); setIsBookModalOpen(true); }}
+                        className="text-indigo-600 font-bold hover:underline"
+                      >
+                        Book This
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                    <span className="flex items-center gap-1 font-medium">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" /> {resBookings.length} Active Bookings
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedResourceId(res.id);
-                        setOverlapError(null);
-                        setIsBookModalOpen(true);
-                      }}
-                      className="text-indigo-600 font-bold hover:underline"
-                    >
-                      Book This
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
 
-          {/* Right Column: Schedule Timeline for Selected Resource */}
+          {/* Right: Bookings for Selected Resource */}
           <div className="lg:col-span-2 space-y-4">
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Schedule Calendar: {resources.find(r => r.id === selectedResourceId)?.name || 'Select Resource'}
+                    Schedule: {resources.find(r => r.id === selectedResourceId)?.name || 'Select Resource'}
                   </h2>
-                  <p className="text-xs text-slate-500">Confirmed non-overlapping reservations</p>
+                  <p className="text-xs text-slate-500">Confirmed reservations</p>
                 </div>
-
                 <button
-                  id="btn-book-slot-selected"
-                  onClick={() => {
-                    setOverlapError(null);
-                    setIsBookModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1"
+                  onClick={() => { setOverlapError(null); setIsBookModalOpen(true); }}
+                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> New Reservation
                 </button>
               </div>
 
-              {/* Booking List */}
               <div className="mt-4 space-y-3">
                 {bookings.filter(b => b.resourceId === selectedResourceId).length === 0 ? (
                   <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                     <CalendarCheck className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                    <p className="text-sm font-semibold text-slate-700">No bookings for this resource</p>
-                    <p className="text-xs text-slate-500 mt-1">Select a date and time slot to create the first reservation.</p>
+                    <p className="text-sm font-semibold text-slate-700">No bookings yet</p>
+                    <p className="text-xs text-slate-500 mt-1">Select a time slot to create the first reservation.</p>
                   </div>
                 ) : (
-                  bookings
-                    .filter(b => b.resourceId === selectedResourceId)
-                    .map(b => {
-                      const start = new Date(b.startTime);
-                      const end = new Date(b.endTime);
-                      const isCancelled = b.status === 'cancelled';
+                  bookings.filter(b => b.resourceId === selectedResourceId).map(b => {
+                    const start = new Date(b.startTime);
+                    const end = new Date(b.endTime);
+                    const isCancelled = b.status === 'cancelled';
 
-                      return (
-                        <div
-                          key={b.id}
-                          className={`p-4 rounded-xl border transition-all ${
-                            isCancelled
-                              ? 'bg-slate-50 border-slate-200 opacity-60'
-                              : 'bg-white border-indigo-100 hover:border-indigo-300 shadow-xs'
-                          }`}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-mono text-xs font-bold">
-                                  {start.toLocaleDateString()}
-                                </span>
-                                <span className="text-xs font-bold text-slate-900">
-                                  {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </span>
-                                {isCancelled && (
-                                  <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
-                                    Cancelled
-                                  </span>
-                                )}
-                              </div>
-
-                              <p className="text-xs font-bold text-slate-800 mt-2">{b.purpose}</p>
-                              <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                <User className="w-3 h-3" /> Booked by <strong>{b.bookedByUserName}</strong>
-                              </p>
+                    return (
+                      <div key={b.id} className={`p-4 rounded-xl border ${isCancelled ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white border-indigo-100 shadow-xs'}`}>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-mono text-xs font-bold">
+                                {start.toLocaleDateString()}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900">
+                                {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              {isCancelled && <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Cancelled</span>}
                             </div>
-
-                            {!isCancelled && (currentUser?.id === b.bookedByUserId || hasRole(['admin', 'asset_manager'])) && (
-                              <button
-                                id={`btn-cancel-booking-${b.id}`}
-                                onClick={() => handleCancelBooking(b.id)}
-                                className="px-2.5 py-1 text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg font-semibold transition-colors flex items-center gap-1 self-start sm:self-center"
-                              >
-                                <XCircle className="w-3.5 h-3.5" /> Cancel
-                              </button>
-                            )}
+                            <p className="text-xs font-bold text-slate-800 mt-2">{b.purpose}</p>
+                            <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                              <User className="w-3 h-3" /> {b.bookedByUserName}
+                            </p>
                           </div>
+                          {!isCancelled && (currentUser?.id === b.bookedByUserId || hasRole(['admin', 'asset_manager'])) && (
+                            <button
+                              onClick={() => handleCancelBooking(b.id)}
+                              className="px-2.5 py-1 text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg font-semibold flex items-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" /> Cancel
+                            </button>
+                          )}
                         </div>
-                      );
-                    })
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -366,29 +313,26 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
         </div>
       )}
 
-      {/* --- MODAL 1: BOOK TIME SLOT (STRICT OVERLAP VALIDATION) --- */}
+      {/* MODAL: Book Time Slot with Overlap Validation */}
       {isBookModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                   <CalendarCheck className="w-5 h-5 text-indigo-600" /> Book Shared Resource
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">Overlap validation checks time conflicts in real time</p>
+                <p className="text-xs text-slate-500 mt-0.5">Overlap validation enabled</p>
               </div>
-              <button onClick={() => setIsBookModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+              <button onClick={() => setIsBookModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
             </div>
 
-            {/* OVERLAP CONFLICT ERROR ALERT */}
             {overlapError && (
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl space-y-2">
                 <div className="flex items-start gap-2.5">
                   <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <h3 className="text-xs font-bold text-rose-900 uppercase tracking-wider">Booking Rejected (Overlap Conflict)</h3>
+                    <h3 className="text-xs font-bold text-rose-900 uppercase">Booking Rejected (Overlap)</h3>
                     <p className="text-xs text-rose-700 mt-1">{overlapError.message}</p>
                   </div>
                 </div>
@@ -399,13 +343,9 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Select Resource *</label>
                 <select
-                  id="book-select-resource"
                   required
                   value={selectedResourceId}
-                  onChange={e => {
-                    setSelectedResourceId(e.target.value);
-                    setOverlapError(null);
-                  }}
+                  onChange={e => { setSelectedResourceId(e.target.value); setOverlapError(null); }}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
                 >
                   {resources.map(r => (
@@ -413,82 +353,28 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
                   ))}
                 </select>
               </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Booking Date *</label>
-                <input
-                  id="book-input-date"
-                  type="date"
-                  required
-                  value={bookingDate}
-                  onChange={e => {
-                    setBookingDate(e.target.value);
-                    setOverlapError(null);
-                  }}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                />
+                <input type="date" required value={bookingDate} onChange={e => { setBookingDate(e.target.value); setOverlapError(null); }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Start Time *</label>
-                  <input
-                    id="book-input-start-time"
-                    type="time"
-                    required
-                    value={startTimeStr}
-                    onChange={e => {
-                      setStartTimeStr(e.target.value);
-                      setOverlapError(null);
-                    }}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
+                  <input type="time" required value={startTimeStr} onChange={e => { setStartTimeStr(e.target.value); setOverlapError(null); }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
                 </div>
-
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">End Time *</label>
-                  <input
-                    id="book-input-end-time"
-                    type="time"
-                    required
-                    value={endTimeStr}
-                    onChange={e => {
-                      setEndTimeStr(e.target.value);
-                      setOverlapError(null);
-                    }}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
+                  <input type="time" required value={endTimeStr} onChange={e => { setEndTimeStr(e.target.value); setOverlapError(null); }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
                 </div>
               </div>
-
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Purpose / Meeting Title *</label>
-                <input
-                  id="book-input-purpose"
-                  type="text"
-                  required
-                  placeholder="e.g. Sprint Planning Session, Client Onsite..."
-                  value={purpose}
-                  onChange={e => setPurpose(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                />
+                <label className="block font-bold text-slate-700 mb-1">Purpose *</label>
+                <input type="text" required placeholder="e.g. Sprint Planning Session" value={purpose} onChange={e => setPurpose(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
               </div>
-
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsBookModalOpen(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  id="btn-submit-booking"
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-xs"
-                >
-                  {submitting ? 'Checking Overlap...' : 'Reserve Time Slot'}
+                <button type="button" onClick={() => setIsBookModalOpen(false)} className="px-4 py-2 text-slate-600 font-semibold">Cancel</button>
+                <button type="submit" disabled={submitting} className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold disabled:opacity-50">
+                  {submitting ? 'Checking...' : 'Reserve Time Slot'}
                 </button>
               </div>
             </form>
@@ -496,84 +382,41 @@ export const ResourceBookingView: React.FC<ResourceBookingViewProps> = ({
         </div>
       )}
 
-      {/* --- MODAL 2: ADD NEW SHARED RESOURCE --- */}
+      {/* MODAL: Add New Resource */}
       {isNewResourceOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-lg font-bold text-slate-900">Add New Bookable Resource</h2>
-              <button onClick={() => setIsNewResourceOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+              <button onClick={() => setIsNewResourceOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
             </div>
-
             <form onSubmit={handleCreateResource} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Resource Name *</label>
-                <input
-                  id="res-input-name"
-                  type="text"
-                  required
-                  placeholder="e.g. Conference Room B3, EV Van 2..."
-                  value={resName}
-                  onChange={e => setResName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                />
+                <input type="text" required placeholder="e.g. Conference Room B3" value={resName} onChange={e => setResName(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Type *</label>
-                  <select
-                    id="res-select-type"
-                    value={resType}
-                    onChange={e => setResType(e.target.value as ResourceType)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  >
+                  <select value={resType} onChange={e => setResType(e.target.value as ResourceType)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
                     <option value="room">Meeting Room</option>
                     <option value="vehicle">Fleet Vehicle</option>
                     <option value="equipment">Lab Equipment</option>
                   </select>
                 </div>
-
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Capacity</label>
-                  <input
-                    id="res-input-capacity"
-                    type="number"
-                    value={resCapacity}
-                    onChange={e => setResCapacity(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                  />
+                  <input type="number" value={resCapacity} onChange={e => setResCapacity(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
                 </div>
               </div>
-
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Location / Garage Bay</label>
-                <input
-                  id="res-input-location"
-                  type="text"
-                  value={resLocation}
-                  onChange={e => setResLocation(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                />
+                <label className="block font-bold text-slate-700 mb-1">Location</label>
+                <input type="text" value={resLocation} onChange={e => setResLocation(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
               </div>
-
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsNewResourceOpen(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  id="btn-submit-new-resource"
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 shadow-xs"
-                >
-                  Save Resource
+                <button type="button" onClick={() => setIsNewResourceOpen(false)} className="px-4 py-2 text-slate-600 font-semibold">Cancel</button>
+                <button type="submit" disabled={submitting} className="px-5 py-2 bg-slate-900 text-white rounded-lg font-semibold disabled:opacity-50">
+                  {submitting ? 'Creating...' : 'Save Resource'}
                 </button>
               </div>
             </form>

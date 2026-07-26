@@ -952,11 +952,15 @@ export const dashboardService = {
 
 export const seedService = {
   async seedInitialData(): Promise<void> {
-    // Check if data already exists
-    const usersSnapshot = await getDocs(collection(db, 'users'));
-    if (usersSnapshot.docs.length > 0) {
-      console.log('Data already seeded, skipping...');
-      return;
+    try {
+      // Check if data already exists by looking at departments (not users, to avoid race conditions)
+      const deptSnapshot = await getDocs(collection(db, 'departments'));
+      if (deptSnapshot.docs.length > 0) {
+        console.log('Data already seeded, skipping...');
+        return;
+      }
+    } catch (error) {
+      console.log('Could not check seed status, attempting to seed...', error);
     }
 
     console.log('Seeding initial data...');

@@ -56,7 +56,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setReturningAssetId(assetId);
       await api.returnAsset(assetId, {
         condition: 'Good',
-        returnNotes: 'Quick return process from Dashboard Overdue panel',
+        returnNotes: 'Quick return from Dashboard',
         returnedByUserId: currentUser.id,
         returnedByUserName: currentUser.name
       });
@@ -189,7 +189,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* OVERDUE RETURNS SPECIFIC SECTION (CORE REQUIREMENT) */}
+      {/* OVERDUE RETURNS SECTION */}
       <div id="section-overdue-returns" className="bg-white rounded-xl border border-rose-200 p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
@@ -198,7 +198,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">Overdue Asset Allocations</h2>
-              <p className="text-xs text-slate-500">Assets past their expected return date require check-in or return processing</p>
+              <p className="text-xs text-slate-500">Assets past their expected return date require check-in</p>
             </div>
           </div>
           <span className="px-3 py-1 bg-rose-100 text-rose-800 text-xs font-bold rounded-full border border-rose-200">
@@ -233,15 +233,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    id={`btn-overdue-return-${asset.id}`}
-                    onClick={() => handleQuickReturn(asset.id)}
-                    disabled={returningAssetId === asset.id}
-                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 shadow-xs"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${returningAssetId === asset.id ? 'animate-spin' : ''}`} />
-                    Mark Returned
-                  </button>
+                  {hasRole(['admin', 'asset_manager']) && (
+                    <button
+                      id={`btn-overdue-return-${asset.id}`}
+                      onClick={() => handleQuickReturn(asset.id)}
+                      disabled={returningAssetId === asset.id}
+                      className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 shadow-xs disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${returningAssetId === asset.id ? 'animate-spin' : ''}`} />
+                      Mark Returned
+                    </button>
+                  )}
                   <button
                     id={`btn-overdue-view-${asset.id}`}
                     onClick={() => setActiveTab('assets')}
@@ -256,9 +258,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </div>
 
-      {/* Feature & Architecture Snapshot */}
+      {/* Feature Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Allocation Conflict Prevention Feature Box */}
+        {/* Allocation Conflict Prevention */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-3 mb-3">
             <div className="p-2 rounded-lg bg-blue-100 text-blue-700">
@@ -270,7 +272,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            If an asset is already allocated, AssetFlow blocks duplicate allocation requests, identifies the current holder, and automatically routes the request to a <strong>Transfer Request Workflow</strong> for Asset Manager approval.
+            If an asset is already allocated, AssetFlow blocks duplicate allocation requests, identifies the current holder, 
+            and routes the request through a <strong>Transfer Request Workflow</strong> for approval.
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center text-xs">
             <span className="text-slate-500">Pending Transfers: <strong>{stats?.pendingTransfers || 0}</strong></span>
@@ -283,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Resource Booking Overlap Validation Box */}
+        {/* Resource Booking */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-3 mb-3">
             <div className="p-2 rounded-lg bg-indigo-100 text-indigo-700">
@@ -295,7 +298,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Book meeting rooms, company fleet vehicles, and lab equipment with mathematical overlap validation (<code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">start &lt; end2 AND end &gt; start2</code>), allowing seamless back-to-back bookings.
+            Book meeting rooms, company vehicles, and lab equipment with mathematical overlap validation 
+            (<code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">start &lt; end2 AND end &gt; start2</code>), 
+            allowing seamless back-to-back bookings.
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center text-xs">
             <span className="text-slate-500">Active Bookings: <strong>{stats?.activeBookings || 0}</strong></span>

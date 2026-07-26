@@ -6,26 +6,30 @@ A full-stack enterprise asset and resource management platform built with React,
 
 ```
 assetflow/
-├── frontend/           # React + Vite frontend
+├── frontend/              # React + Vite frontend
 │   ├── src/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── services/
+│   │   ├── components/    # React components
+│   │   ├── context/       # React context providers
+│   │   ├── lib/           # Firebase config
+│   │   ├── services/      # API service layer
 │   │   ├── App.tsx
 │   │   ├── main.tsx
 │   │   └── types.ts
 │   ├── index.html
 │   ├── package.json
 │   ├── vite.config.ts
-│   └── tsconfig.json
-├── backend/            # Express API server
+│   ├── tsconfig.json
+│   ├── .env               # Frontend environment variables
+│   └── .env.example
+├── backend/               # Express API server
 │   ├── src/
 │   │   └── server.ts
-│   ├── .data/          # JSON database storage
+│   ├── .data/             # JSON database storage
 │   ├── package.json
-│   └── tsconfig.json
-├── package.json        # Root orchestration scripts
-├── .env               # Environment variables
+│   ├── tsconfig.json
+│   ├── .env               # Backend environment variables
+│   └── .env.example
+├── package.json           # Root workspace manager
 └── README.md
 ```
 
@@ -39,19 +43,24 @@ assetflow/
 ### Installation
 
 ```bash
-# Install all dependencies (root + frontend + backend)
-npm run install:all
+# Install all dependencies (uses npm workspaces)
+npm install
 ```
 
 ### Development
 
 ```bash
-# Run both frontend and backend concurrently
+# Run frontend only (default)
 npm run dev
 
-# Or run them separately:
-npm run dev:backend    # Runs Express server on http://localhost:3000
-npm run dev:frontend   # Runs Vite dev server on http://localhost:5173
+# Run backend only
+npm run dev:backend
+
+# Run frontend explicitly
+npm run dev:frontend
+
+# Build both frontend and backend
+npm run build
 ```
 
 ### Production Build

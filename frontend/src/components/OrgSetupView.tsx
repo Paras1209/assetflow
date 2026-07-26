@@ -5,12 +5,13 @@ import {
   RefreshCw,
   ShieldCheck,
   UserCheck,
-  Users
+  Users,
+  X
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { AssetCategory, Department, User } from '../types';
+import { AssetCategory, Department, Role, User } from '../types';
 
 export const OrgSetupView: React.FC = () => {
   const { refreshCurrentUser } = useAuth();
@@ -25,16 +26,19 @@ export const OrgSetupView: React.FC = () => {
   const [isNewDeptOpen, setIsNewDeptOpen] = useState(false);
   const [deptName, setDeptName] = useState('');
   const [deptHeadId, setDeptHeadId] = useState('');
+  const [deptSubmitting, setDeptSubmitting] = useState(false);
 
   // New Category Form
   const [isNewCatOpen, setIsNewCatOpen] = useState(false);
   const [catName, setCatName] = useState('');
   const [catCode, setCatCode] = useState('');
   const [catFields, setCatFields] = useState('');
+  const [catSubmitting, setCatSubmitting] = useState(false);
 
   // Role Promotion State
   const [promotingUserId, setPromotingUserId] = useState<string | null>(null);
-  const [selectedNewRole, setSelectedNewRole] = useState<'asset_manager' | 'dept_head' | 'employee'>('asset_manager');
+  const [selectedNewRole, setSelectedNewRole] = useState<Role>('asset_manager');
+  const [promoteSubmitting, setPromoteSubmitting] = useState(false);
 
   const loadData = async () => {
     try {
@@ -61,21 +65,26 @@ export const OrgSetupView: React.FC = () => {
   const handleCreateDept = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      setDeptSubmitting(true);
       await api.createDepartment({
         name: deptName,
         headUserId: deptHeadId || undefined
       });
       setIsNewDeptOpen(false);
       setDeptName('');
+      setDeptHeadId('');
       loadData();
     } catch (err) {
       alert('Failed to create department: ' + (err as Error).message);
+    } finally {
+      setDeptSubmitting(false);
     }
   };
 
   const handleCreateCat = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      setCatSubmitting(true);
       await api.createCategory({
         name: catName,
         code: catCode,
@@ -88,17 +97,36 @@ export const OrgSetupView: React.FC = () => {
       loadData();
     } catch (err) {
       alert('Failed to create category: ' + (err as Error).message);
+    } finally {
+      setCatSubmitting(false);
     }
   };
 
   const handlePromoteUser = async (userId: string) => {
     try {
-      await api.promoteUser(userId, selectedNewRole);
+      setPromoteSubmitting(true);
+      const user = users.find(u => u.id === userId);
+      await api.promoteUser(userId, selectedNewRole, user?.departmentId || undefined);
       setPromotingUserId(null);
       await loadData();
       await refreshCurrentUser();
     } catch (err) {
       alert('Role promotion failed: ' + (err as Error).message);
+    } finally {
+      setPromoteSubmitting(false);
+    }
+  };
+
+  const getRoleBadge = (role: Role) => {
+    switch (role) {
+      case 'admin':
+        return <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">ADMIN</span>;
+      case 'asset_manager':
+        return <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">ASSET MANAGER</span>;
+      case 'dept_head':
+        return <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">DEPT HEAD</span>;
+      default:
+        return <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">EMPLOYEE</span>;
     }
   };
 
@@ -125,7 +153,7 @@ export const OrgSetupView: React.FC = () => {
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Building2 className="w-4 h-4" /> Tab A - Department Management
+          <Building2 className="w-4 h-4" /> Departments
         </button>
 
         <button
@@ -137,7 +165,7 @@ export const OrgSetupView: React.FC = () => {
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Boxes className="w-4 h-4" /> Tab B - Asset Category Management
+          <Boxes className="w-4 h-4" /> Asset Categories
         </button>
 
         <button
@@ -149,7 +177,7 @@ export const OrgSetupView: React.FC = () => {
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Users className="w-4 h-4" /> Tab C - Employee Directory & Role Promotion
+          <Users className="w-4 h-4" /> Employee Directory & Role Promotion
         </button>
       </div>
 
@@ -185,26 +213,34 @@ export const OrgSetupView: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {departments.map(d => (
-                      <tr key={d.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-bold text-slate-900">{d.name}</td>
-                        <td className="py-3 px-4 text-slate-700">
-                          {d.headUserName ? (
-                            <span className="font-semibold text-slate-900">{d.headUserName}</span>
-                          ) : (
-                            <span className="text-slate-400 italic">Unassigned</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                            {d.status.toUpperCase()}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-500">
-                          {new Date(d.createdAt).toLocaleDateString()}
+                    {departments.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 text-center text-slate-500">
+                          No departments created yet. Click "Create Department" to add one.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      departments.map(d => (
+                        <tr key={d.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-bold text-slate-900">{d.name}</td>
+                          <td className="py-3 px-4 text-slate-700">
+                            {d.headUserName ? (
+                              <span className="font-semibold text-slate-900">{d.headUserName}</span>
+                            ) : (
+                              <span className="text-slate-400 italic">Unassigned</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                              {d.status?.toUpperCase() || 'ACTIVE'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-slate-500">
+                            {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '-'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -213,7 +249,12 @@ export const OrgSetupView: React.FC = () => {
               {isNewDeptOpen && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                    <h2 className="text-lg font-bold text-slate-900">Create New Department</h2>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-bold text-slate-900">Create New Department</h2>
+                      <button onClick={() => setIsNewDeptOpen(false)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
                     <form onSubmit={handleCreateDept} className="space-y-4 text-xs">
                       <div>
                         <label className="block font-bold text-slate-700 mb-1">Department Name *</label>
@@ -241,7 +282,9 @@ export const OrgSetupView: React.FC = () => {
                       </div>
                       <div className="flex justify-end gap-2 pt-2">
                         <button type="button" onClick={() => setIsNewDeptOpen(false)} className="px-4 py-2 text-slate-600 font-bold">Cancel</button>
-                        <button type="submit" className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold">Save Department</button>
+                        <button type="submit" disabled={deptSubmitting} className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold disabled:opacity-50">
+                          {deptSubmitting ? 'Creating...' : 'Save Department'}
+                        </button>
                       </div>
                     </form>
                   </div>
@@ -270,29 +313,37 @@ export const OrgSetupView: React.FC = () => {
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase">
                       <th className="py-3 px-4">Code</th>
                       <th className="py-3 px-4">Category Name</th>
-                      <th className="py-3 px-4">Category-Specific Fields</th>
+                      <th className="py-3 px-4">Custom Fields</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {categories.map(c => (
-                      <tr key={c.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-mono font-bold text-purple-800">{c.code}</td>
-                        <td className="py-3 px-4 font-bold text-slate-900">{c.name}</td>
-                        <td className="py-3 px-4 text-slate-600">
-                          {c.customFields && c.customFields.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {c.customFields.map((f, i) => (
-                                <span key={i} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
-                                  {f}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 italic">None</span>
-                          )}
+                    {categories.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="py-8 text-center text-slate-500">
+                          No categories created yet. Click "Create Category" to add one.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      categories.map(c => (
+                        <tr key={c.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-mono font-bold text-purple-800">{c.code}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900">{c.name}</td>
+                          <td className="py-3 px-4 text-slate-600">
+                            {c.customFields && c.customFields.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {c.customFields.map((f, i) => (
+                                  <span key={i} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
+                                    {f}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 italic">None</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -301,7 +352,12 @@ export const OrgSetupView: React.FC = () => {
               {isNewCatOpen && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                    <h2 className="text-lg font-bold text-slate-900">Create Asset Category</h2>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-bold text-slate-900">Create Asset Category</h2>
+                      <button onClick={() => setIsNewCatOpen(false)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
                     <form onSubmit={handleCreateCat} className="space-y-4 text-xs">
                       <div>
                         <label className="block font-bold text-slate-700 mb-1">Category Name *</label>
@@ -315,7 +371,7 @@ export const OrgSetupView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Category Prefix Code *</label>
+                        <label className="block font-bold text-slate-700 mb-1">Category Code *</label>
                         <input
                           type="text"
                           required
@@ -329,7 +385,7 @@ export const OrgSetupView: React.FC = () => {
                         <label className="block font-bold text-slate-700 mb-1">Custom Fields (comma separated)</label>
                         <input
                           type="text"
-                          placeholder="Warranty Period, Inspection Frequency, Voltage..."
+                          placeholder="Warranty Period, Inspection Frequency..."
                           value={catFields}
                           onChange={e => setCatFields(e.target.value)}
                           className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
@@ -337,7 +393,9 @@ export const OrgSetupView: React.FC = () => {
                       </div>
                       <div className="flex justify-end gap-2 pt-2">
                         <button type="button" onClick={() => setIsNewCatOpen(false)} className="px-4 py-2 text-slate-600 font-bold">Cancel</button>
-                        <button type="submit" className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold">Save Category</button>
+                        <button type="submit" disabled={catSubmitting} className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold disabled:opacity-50">
+                          {catSubmitting ? 'Creating...' : 'Save Category'}
+                        </button>
                       </div>
                     </form>
                   </div>
@@ -346,13 +404,13 @@ export const OrgSetupView: React.FC = () => {
             </div>
           )}
 
-          {/* TAB C: EMPLOYEE DIRECTORY & ROLE PROMOTION (STRICT SPEC) */}
+          {/* TAB C: EMPLOYEE DIRECTORY & ROLE PROMOTION */}
           {activeTab === 'directory' && (
             <div className="space-y-4">
               <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-900">Non-Self-Elevating Account Rule Enforcement</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-900">Non-Self-Elevating Account Rule</h3>
                 <p className="text-xs text-purple-800 mt-0.5">
-                  Signups create <strong>Employee</strong> accounts only. The Admin promotes Employees to <strong>Asset Manager</strong> or <strong>Department Head</strong> right here from this directory. This is the <em>only</em> place roles are assigned!
+                  Signups create <strong>Employee</strong> accounts only. The Admin promotes Employees to <strong>Asset Manager</strong> or <strong>Department Head</strong> from this directory. This is the <em>only</em> place roles are assigned!
                 </p>
               </div>
 
@@ -364,31 +422,40 @@ export const OrgSetupView: React.FC = () => {
                       <th className="py-3 px-4">Email</th>
                       <th className="py-3 px-4">Department</th>
                       <th className="py-3 px-4">Current Role</th>
-                      <th className="py-3 px-4 text-right">Promote Action</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {users.map(u => (
-                      <tr key={u.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-bold text-slate-900">{u.name}</td>
-                        <td className="py-3 px-4 text-slate-600">{u.email}</td>
-                        <td className="py-3 px-4 font-medium text-slate-800">{u.departmentName || 'General'}</td>
-                        <td className="py-3 px-4 font-bold uppercase tracking-wider text-[11px] text-purple-800">
-                          {u.role.replace('_', ' ')}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          {u.role !== 'admin' && (
-                            <button
-                              id={`btn-promote-${u.id}`}
-                              onClick={() => setPromotingUserId(u.id)}
-                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 ml-auto"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" /> Promote / Change Role
-                            </button>
-                          )}
+                    {users.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-500">
+                          No users found. Users will appear here after signing up.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      users.map(u => (
+                        <tr key={u.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-bold text-slate-900">{u.name}</td>
+                          <td className="py-3 px-4 text-slate-600">{u.email}</td>
+                          <td className="py-3 px-4 font-medium text-slate-800">{u.departmentName || 'General'}</td>
+                          <td className="py-3 px-4">{getRoleBadge(u.role)}</td>
+                          <td className="py-3 px-4 text-right">
+                            {u.role !== 'admin' && (
+                              <button
+                                id={`btn-promote-${u.id}`}
+                                onClick={() => {
+                                  setPromotingUserId(u.id);
+                                  setSelectedNewRole(u.role === 'employee' ? 'asset_manager' : u.role);
+                                }}
+                                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 ml-auto"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" /> Change Role
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -397,7 +464,12 @@ export const OrgSetupView: React.FC = () => {
               {promotingUserId && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                    <h2 className="text-lg font-bold text-slate-900">Promote Employee Role</h2>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-bold text-slate-900">Change Employee Role</h2>
+                      <button onClick={() => setPromotingUserId(null)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
                     <p className="text-xs text-slate-500">
                       Select new role for <strong>{users.find(u => u.id === promotingUserId)?.name}</strong>:
                     </p>
@@ -412,7 +484,7 @@ export const OrgSetupView: React.FC = () => {
                         />
                         <div>
                           <p className="font-bold text-slate-900">Asset Manager</p>
-                          <p className="text-[11px] text-slate-500">Can register assets, allocate/transfer assets, approve returns.</p>
+                          <p className="text-[11px] text-slate-500">Register assets, allocate/transfer, approve returns</p>
                         </div>
                       </label>
 
@@ -425,7 +497,7 @@ export const OrgSetupView: React.FC = () => {
                         />
                         <div>
                           <p className="font-bold text-slate-900">Department Head</p>
-                          <p className="text-[11px] text-slate-500">Approves department transfers, books resources on dept behalf.</p>
+                          <p className="text-[11px] text-slate-500">Approve dept transfers, book resources</p>
                         </div>
                       </label>
 
@@ -438,7 +510,7 @@ export const OrgSetupView: React.FC = () => {
                         />
                         <div>
                           <p className="font-bold text-slate-900">Employee</p>
-                          <p className="text-[11px] text-slate-500">Standard view permissions and resource booking.</p>
+                          <p className="text-[11px] text-slate-500">Standard view and booking permissions</p>
                         </div>
                       </label>
                     </div>
@@ -448,9 +520,10 @@ export const OrgSetupView: React.FC = () => {
                       <button
                         id="btn-confirm-promotion"
                         onClick={() => handlePromoteUser(promotingUserId)}
-                        className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold text-xs"
+                        disabled={promoteSubmitting}
+                        className="px-5 py-2 bg-purple-700 text-white rounded-lg font-bold text-xs disabled:opacity-50"
                       >
-                        Confirm Promotion
+                        {promoteSubmitting ? 'Updating...' : 'Confirm Role Change'}
                       </button>
                     </div>
                   </div>

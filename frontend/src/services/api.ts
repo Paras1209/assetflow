@@ -1,94 +1,72 @@
-import { Asset, AssetCategory, Booking, DashboardStats, Department, HistoryEvent, Resource, TransferRequest, User } from '../types';
+// API Layer - Wraps Firebase services for backward compatibility with existing components
+// This layer provides a clean interface that matches the original API structure
 
-async function handleResponse<T>(res: Response): Promise<T> {
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data.message || data.error || `HTTP ${res.status}: ${res.statusText}`;
-    const err = new Error(errorMsg);
-    (err as any).data = data;
-    (err as any).status = res.status;
-    throw err;
-  }
-  return data as T;
-}
+import {
+  userService,
+  departmentService,
+  categoryService,
+  assetService,
+  transferService,
+  resourceService,
+  bookingService,
+  dashboardService
+} from './firebaseService';
+import {
+  Asset,
+  AssetCategory,
+  AssetCondition,
+  AssetStatus,
+  Booking,
+  DashboardStats,
+  Department,
+  HistoryEvent,
+  Resource,
+  TransferRequest,
+  User
+} from '../types';
 
 export const api = {
-  // Auth
-  async login(email: string): Promise<User> {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-    return handleResponse<User>(res);
-  },
-
-  async signup(name: string, email: string, departmentId?: string): Promise<User> {
-    const res = await fetch('/api/auth/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, departmentId })
-    });
-    return handleResponse<User>(res);
-  },
-
-  // Users & Role Promotion
+  // ============= Users & Role Promotion =============
+  
   async getUsers(): Promise<User[]> {
-    const res = await fetch('/api/users');
-    return handleResponse<User[]>(res);
+    return userService.getAll();
   },
 
   async promoteUser(userId: string, newRole: string, departmentId?: string): Promise<User> {
-    const res = await fetch(`/api/users/${userId}/promote`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newRole, departmentId })
-    });
-    return handleResponse<User>(res);
+    return userService.promoteUser(userId, newRole as any, departmentId);
   },
 
-  // Departments
+  // ============= Departments =============
+  
   async getDepartments(): Promise<Department[]> {
-    const res = await fetch('/api/departments');
-    return handleResponse<Department[]>(res);
+    return departmentService.getAll();
   },
 
   async createDepartment(data: { name: string; headUserId?: string; parentDepartmentId?: string }): Promise<Department> {
-    const res = await fetch('/api/departments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse<Department>(res);
+    return departmentService.create(data);
   },
 
-  // Categories
+  // ============= Categories =============
+  
   async getCategories(): Promise<AssetCategory[]> {
-    const res = await fetch('/api/categories');
-    return handleResponse<AssetCategory[]>(res);
+    return categoryService.getAll();
   },
 
   async createCategory(data: { name: string; code: string; customFields?: string[] }): Promise<AssetCategory> {
-    const res = await fetch('/api/categories', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse<AssetCategory>(res);
+    return categoryService.create(data);
   },
 
-  // Assets
-  async getAssets(params?: { search?: string; categoryId?: string; status?: string; departmentId?: string; location?: string; bookableOnly?: boolean }): Promise<Asset[]> {
-    const query = new URLSearchParams();
-    if (params?.search) query.append('search', params.search);
-    if (params?.categoryId) query.append('categoryId', params.categoryId);
-    if (params?.status) query.append('status', params.status);
-    if (params?.departmentId) query.append('departmentId', params.departmentId);
-    if (params?.location) query.append('location', params.location);
-    if (params?.bookableOnly) query.append('bookableOnly', 'true');
-
-    const res = await fetch(`/api/assets?${query.toString()}`);
-    return handleResponse<Asset[]>(res);
+  // ============= Assets =============
+  
+  async getAssets(params?: {
+    search?: string;
+    categoryId?: string;
+    status?: string;
+    departmentId?: string;
+    location?: string;
+    bookableOnly?: boolean;
+  }): Promise<Asset[]> {
+    return assetService.getAll(params);
   },
 
   async registerAsset(data: {
@@ -105,66 +83,79 @@ export const api = {
     registeredByUserId: string;
     registeredByUserName: string;
   }): Promise<Asset> {
-    const res = await fetch('/api/assets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+    return assetService.register({
+      ...data,
+      condition: data.condition as AssetCondition
     });
-    return handleResponse<Asset>(res);
   },
 
   async getAssetHistory(assetId: string): Promise<HistoryEvent[]> {
-    const res = await fetch(`/api/assets/${assetId}/history`);
-    return handleResponse<HistoryEvent[]>(res);
+    return assetService.getHistory(assetId);
   },
 
-  async allocateAsset(assetId: string, data: {
-    targetUserId: string;
-    expectedReturnDate?: string;
-    allocatedByUserId: string;
-    allocatedByUserName: string;
-    notes?: string;
-  }): Promise<Asset> {
-    const res = await fetch(`/api/assets/${assetId}/allocate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+  async allocateAsset(
+    assetId: string,
+    data: {
+      targetUserId: string;
+      expectedReturnDate?: string;
+      allocatedByUserId: string;
+      allocatedByUserName: string;
+      notes?: string;
+    }
+  ): Promise<Asset> {
+    try {
+      return await assetService.allocate(assetId, data);
+    } catch (error: any) {
+      // Re-throw with conflict info for UI handling
+      if (error.conflict) {
+        const newError = new Error(error.message);
+        (newError as any).data = {
+          conflict: true,
+          currentHolderId: error.currentHolderId,
+          currentHolderName: error.currentHolderName,
+          message: error.message
+        };
+        (newError as any).status = 409;
+        throw newError;
+      }
+      throw error;
+    }
+  },
+
+  async returnAsset(
+    assetId: string,
+    data: {
+      condition?: string;
+      returnNotes?: string;
+      returnedByUserId: string;
+      returnedByUserName: string;
+    }
+  ): Promise<Asset> {
+    return assetService.returnAsset(assetId, {
+      ...data,
+      condition: data.condition as AssetCondition
     });
-    return handleResponse<Asset>(res);
   },
 
-  async returnAsset(assetId: string, data: {
-    condition?: string;
-    returnNotes?: string;
-    returnedByUserId: string;
-    returnedByUserName: string;
-  }): Promise<Asset> {
-    const res = await fetch(`/api/assets/${assetId}/return`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+  async updateAssetStatus(
+    assetId: string,
+    data: {
+      status: string;
+      notes?: string;
+      updatedByUserId: string;
+      updatedByUserName: string;
+    }
+  ): Promise<Asset> {
+    return assetService.updateStatus(assetId, {
+      ...data,
+      status: data.status as AssetStatus
     });
-    return handleResponse<Asset>(res);
   },
 
-  async updateAssetStatus(assetId: string, data: {
-    status: string;
-    notes?: string;
-    updatedByUserId: string;
-    updatedByUserName: string;
-  }): Promise<Asset> {
-    const res = await fetch(`/api/assets/${assetId}/status`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse<Asset>(res);
-  },
-
-  // Transfers
+  // ============= Transfers =============
+  
   async getTransfers(): Promise<TransferRequest[]> {
-    const res = await fetch('/api/transfers');
-    return handleResponse<TransferRequest[]>(res);
+    return transferService.getAll();
   },
 
   async requestTransfer(data: {
@@ -173,51 +164,45 @@ export const api = {
     requestedByUserName: string;
     reason?: string;
   }): Promise<TransferRequest> {
-    const res = await fetch('/api/transfers', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse<TransferRequest>(res);
+    return transferService.create(data);
   },
 
-  async approveTransfer(transferId: string, decisionByUserId: string, decisionByUserName: string): Promise<{ transfer: TransferRequest; asset: Asset }> {
-    const res = await fetch(`/api/transfers/${transferId}/approve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decisionByUserId, decisionByUserName })
-    });
-    return handleResponse<{ transfer: TransferRequest; asset: Asset }>(res);
+  async approveTransfer(
+    transferId: string,
+    decisionByUserId: string,
+    decisionByUserName: string
+  ): Promise<{ transfer: TransferRequest; asset: Asset }> {
+    return transferService.approve(transferId, decisionByUserId, decisionByUserName);
   },
 
-  async rejectTransfer(transferId: string, decisionByUserId: string, decisionByUserName: string): Promise<TransferRequest> {
-    const res = await fetch(`/api/transfers/${transferId}/reject`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decisionByUserId, decisionByUserName })
-    });
-    return handleResponse<TransferRequest>(res);
+  async rejectTransfer(
+    transferId: string,
+    decisionByUserId: string,
+    decisionByUserName: string
+  ): Promise<TransferRequest> {
+    return transferService.reject(transferId, decisionByUserId, decisionByUserName);
   },
 
-  // Resources & Bookings
+  // ============= Resources & Bookings =============
+  
   async getResources(): Promise<Resource[]> {
-    const res = await fetch('/api/resources');
-    return handleResponse<Resource[]>(res);
+    return resourceService.getAll();
   },
 
-  async createResource(data: { name: string; type: string; location?: string; capacity?: number }): Promise<Resource> {
-    const res = await fetch('/api/resources', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+  async createResource(data: {
+    name: string;
+    type: string;
+    location?: string;
+    capacity?: number;
+  }): Promise<Resource> {
+    return resourceService.create({
+      ...data,
+      type: data.type as 'room' | 'vehicle' | 'equipment'
     });
-    return handleResponse<Resource>(res);
   },
 
   async getBookings(resourceId?: string): Promise<Booking[]> {
-    const url = resourceId ? `/api/bookings?resourceId=${resourceId}` : '/api/bookings';
-    const res = await fetch(url);
-    return handleResponse<Booking[]>(res);
+    return bookingService.getAll(resourceId);
   },
 
   async createBooking(data: {
@@ -228,24 +213,31 @@ export const api = {
     endTime: string;
     purpose?: string;
   }): Promise<Booking> {
-    const res = await fetch('/api/bookings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse<Booking>(res);
+    try {
+      return await bookingService.create(data);
+    } catch (error: any) {
+      // Re-throw with overlap info for UI handling
+      if (error.overlap) {
+        const newError = new Error(error.message);
+        (newError as any).data = {
+          overlap: true,
+          conflictingBooking: error.conflictingBooking,
+          message: error.message
+        };
+        (newError as any).status = 409;
+        throw newError;
+      }
+      throw error;
+    }
   },
 
   async cancelBooking(bookingId: string): Promise<Booking> {
-    const res = await fetch(`/api/bookings/${bookingId}`, {
-      method: 'DELETE'
-    });
-    return handleResponse<Booking>(res);
+    return bookingService.cancel(bookingId);
   },
 
-  // Dashboard Stats
+  // ============= Dashboard Stats =============
+  
   async getDashboardStats(): Promise<DashboardStats & { overdueList: Asset[] }> {
-    const res = await fetch('/api/dashboard/stats');
-    return handleResponse<DashboardStats & { overdueList: Asset[] }>(res);
+    return dashboardService.getStats();
   }
 };

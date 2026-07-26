@@ -1,87 +1,94 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api } from '../services/api';
+import { User as FirebaseUser } from 'firebase/auth';
+import { firebaseAuth, userService, seedService } from '../services/firebaseService';
 import { Role, User } from '../types';
 
 interface AuthContextType {
   currentUser: User | null;
+  firebaseUser: FirebaseUser | null;
   loading: boolean;
-  login: (email: string) => Promise<void>;
-  signup: (name: string, email: string, departmentId?: string) => Promise<void>;
-  logout: () => void;
-  switchDemoUser: (email: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, departmentId?: string) => Promise<void>;
+  logout: () => Promise<void>;
   refreshCurrentUser: () => Promise<void>;
   hasRole: (role: Role | Role[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const DEMO_ACCOUNTS = [
-  { label: 'System Admin', email: 'admin@assetflow.com', role: 'admin' },
-  { label: 'Asset Manager', email: 'manager@assetflow.com', role: 'asset_manager' },
-  { label: 'Dept Head (Eng)', email: 'depthead@assetflow.com', role: 'dept_head' },
-  { label: 'Employee (Priya)', email: 'priya@assetflow.com', role: 'employee' },
-  { label: 'Employee (Rajesh)', email: 'rajesh@assetflow.com', role: 'employee' },
-];
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [initialized, setInitialized] = useState(false);
 
-  // Load saved session or default to Admin demo account
+  // Initialize and listen to auth state changes
   useEffect(() => {
-    const savedEmail = localStorage.getItem('assetflow_user_email') || 'admin@assetflow.com';
-    api.login(savedEmail)
-      .then(user => setCurrentUser(user))
-      .catch(() => {
-        // Fallback to default admin
-        return api.login('admin@assetflow.com').then(u => setCurrentUser(u));
-      })
-      .finally(() => setLoading(false));
+    const unsubscribe = firebaseAuth.onAuthStateChange(async (fbUser) => {
+      setFirebaseUser(fbUser);
+      
+      if (fbUser) {
+        try {
+          const userData = await firebaseAuth.getCurrentUser();
+          setCurrentUser(userData);
+        } catch (error) {
+          console.error('Error fetching user data:', error);
+          setCurrentUser(null);
+        }
+      } else {
+        setCurrentUser(null);
+      }
+      
+      setLoading(false);
+      setInitialized(true);
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const login = async (email: string) => {
+  // Seed initial data on first load (only once, when user is authenticated)
+  useEffect(() => {
+    if (initialized && !loading && firebaseUser) {
+      seedService.seedInitialData().catch(console.error);
+    }
+  }, [initialized, loading, firebaseUser]);
+
+  const login = async (email: string, password: string) => {
     setLoading(true);
     try {
-      const user = await api.login(email);
+      const user = await firebaseAuth.login(email, password);
       setCurrentUser(user);
-      localStorage.setItem('assetflow_user_email', user.email);
     } finally {
       setLoading(false);
     }
   };
 
-  const signup = async (name: string, email: string, departmentId?: string) => {
+  const signup = async (name: string, email: string, password: string, departmentId?: string) => {
     setLoading(true);
     try {
-      const user = await api.signup(name, email, departmentId);
+      const user = await firebaseAuth.signup(email, password, name, departmentId);
       setCurrentUser(user);
-      localStorage.setItem('assetflow_user_email', user.email);
     } finally {
       setLoading(false);
     }
   };
 
-  const switchDemoUser = async (email: string) => {
+  const logout = async () => {
     setLoading(true);
     try {
-      const user = await api.login(email);
-      setCurrentUser(user);
-      localStorage.setItem('assetflow_user_email', user.email);
+      await firebaseAuth.logout();
+      setCurrentUser(null);
+      setFirebaseUser(null);
     } finally {
       setLoading(false);
     }
   };
 
   const refreshCurrentUser = async () => {
-    if (currentUser?.email) {
-      const updated = await api.login(currentUser.email);
+    if (firebaseUser) {
+      const updated = await firebaseAuth.getCurrentUser();
       setCurrentUser(updated);
     }
-  };
-
-  const logout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem('assetflow_user_email');
   };
 
   const hasRole = (role: Role | Role[]): boolean => {
@@ -97,11 +104,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         currentUser,
+        firebaseUser,
         loading,
         login,
         signup,
         logout,
-        switchDemoUser,
         refreshCurrentUser,
         hasRole
       }}
