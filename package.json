@@ -16,6 +16,7 @@
     "build:frontend": "npm run build --workspace=frontend",
     "build:backend": "npm run build --workspace=backend",
     "start:backend": "npm run start --workspace=backend",
+    "emulators": "npx -y firebase-tools emulators:start --only auth,firestore,storage",
     "lint": "npm run lint --workspace=frontend && npm run lint --workspace=backend"
   },
   "keywords": [

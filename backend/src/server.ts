@@ -120,190 +120,17 @@ interface DatabaseSchema {
 const DATA_DIR = path.join(process.cwd(), '.data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-// Pre-seeded Initial Database
-const initialSeed: DatabaseSchema = {
-  assetCounter: 5,
-  departments: [
-    { id: 'dept-1', name: 'Engineering', headUserId: 'usr-3', parentDepartmentId: null, status: 'active', createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'dept-2', name: 'Design & Product', headUserId: null, parentDepartmentId: null, status: 'active', createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'dept-3', name: 'Operations & HR', headUserId: null, parentDepartmentId: null, status: 'active', createdAt: '2026-01-10T08:00:00Z' }
-  ],
-  categories: [
-    { id: 'cat-1', name: 'Electronics & Computing', code: 'ELEC', customFields: ['Warranty Expire Date', 'RAM/CPU'], createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'cat-2', name: 'Office Furniture', code: 'FURN', customFields: ['Material', 'Weight Capacity'], createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'cat-3', name: 'Fleet Vehicles', code: 'VEH', customFields: ['License Plate', 'Mileage'], createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'cat-4', name: 'Audio/Visual & Lab Equipment', code: 'EQUIP', customFields: ['Calibration Date'], createdAt: '2026-01-10T08:00:00Z' }
-  ],
-  users: [
-    { id: 'usr-1', name: 'System Admin', email: 'admin@assetflow.com', role: 'admin', departmentId: 'dept-3', status: 'active', createdAt: '2026-01-10T08:00:00Z' },
-    { id: 'usr-2', name: 'Sarah Jenkins', email: 'manager@assetflow.com', role: 'asset_manager', departmentId: 'dept-3', status: 'active', createdAt: '2026-01-11T08:00:00Z' },
-    { id: 'usr-3', name: 'Michael Chen', email: 'depthead@assetflow.com', role: 'dept_head', departmentId: 'dept-1', status: 'active', createdAt: '2026-01-12T08:00:00Z' },
-    { id: 'usr-4', name: 'Priya Sharma', email: 'priya@assetflow.com', role: 'employee', departmentId: 'dept-1', status: 'active', createdAt: '2026-01-15T08:00:00Z' },
-    { id: 'usr-5', name: 'Rajesh Kumar', email: 'rajesh@assetflow.com', role: 'employee', departmentId: 'dept-2', status: 'active', createdAt: '2026-01-16T08:00:00Z' }
-  ],
-  assets: [
-    {
-      id: 'ast-1',
-      assetTag: 'AF-0001',
-      name: 'MacBook Pro 16" M3 Max',
-      categoryId: 'cat-1',
-      serialNumber: 'C02GX991Q16',
-      acquisitionDate: '2026-02-01',
-      acquisitionCost: 3499,
-      condition: 'New',
-      location: 'Engineering Hub - Desk 4B',
-      isBookable: false,
-      status: 'Allocated',
-      currentHolderId: 'usr-4',
-      expectedReturnDate: '2026-06-30', // Overdue for demo purpose!
-      departmentId: 'dept-1',
-      notes: 'Assigned for primary software development',
-      createdAt: '2026-02-01T09:00:00Z'
-    },
-    {
-      id: 'ast-2',
-      assetTag: 'AF-0002',
-      name: 'Dell UltraSharp 32" 4K Monitor',
-      categoryId: 'cat-1',
-      serialNumber: 'CN-098231-A1',
-      acquisitionDate: '2026-02-10',
-      acquisitionCost: 899,
-      condition: 'Good',
-      location: 'Design Lab',
-      isBookable: false,
-      status: 'Available',
-      currentHolderId: null,
-      expectedReturnDate: null,
-      departmentId: 'dept-2',
-      notes: 'Available for immediate allocation',
-      createdAt: '2026-02-10T10:00:00Z'
-    },
-    {
-      id: 'ast-3',
-      assetTag: 'AF-0003',
-      name: 'Ergonomic Mesh Task Chair',
-      categoryId: 'cat-2',
-      serialNumber: 'HM-AER-9012',
-      acquisitionDate: '2026-01-20',
-      acquisitionCost: 1200,
-      condition: 'Good',
-      location: 'Floor 3 East Wing',
-      isBookable: false,
-      status: 'Allocated',
-      currentHolderId: 'usr-5',
-      expectedReturnDate: '2026-12-31',
-      departmentId: 'dept-2',
-      notes: 'Allocated to Rajesh Kumar',
-      createdAt: '2026-01-20T11:00:00Z'
-    },
-    {
-      id: 'ast-4',
-      assetTag: 'AF-0004',
-      name: 'Sony 4K Conference Projector',
-      categoryId: 'cat-4',
-      serialNumber: 'SN-4K-88192',
-      acquisitionDate: '2026-03-01',
-      acquisitionCost: 2200,
-      condition: 'Good',
-      location: 'Executive Conference Room 1',
-      isBookable: true,
-      status: 'Under Maintenance',
-      currentHolderId: null,
-      expectedReturnDate: null,
-      departmentId: 'dept-3',
-      notes: 'Bulb replacement in progress',
-      createdAt: '2026-03-01T12:00:00Z'
-    }
-  ],
-  history: [
-    {
-      id: 'hist-1',
-      assetId: 'ast-1',
-      type: 'registered',
-      byUserId: 'usr-2',
-      byUserName: 'Sarah Jenkins',
-      timestamp: '2026-02-01T09:00:00Z',
-      notes: 'Asset registered in system'
-    },
-    {
-      id: 'hist-2',
-      assetId: 'ast-1',
-      type: 'allocated',
-      byUserId: 'usr-2',
-      byUserName: 'Sarah Jenkins',
-      toUserId: 'usr-4',
-      toUserName: 'Priya Sharma',
-      timestamp: '2026-02-01T09:30:00Z',
-      notes: 'Initial allocation for engineering workload'
-    }
-  ],
-  transfers: [
-    {
-      id: 'trf-1',
-      assetId: 'ast-1',
-      assetTag: 'AF-0001',
-      assetName: 'MacBook Pro 16" M3 Max',
-      requestedByUserId: 'usr-5',
-      requestedByUserName: 'Rajesh Kumar',
-      currentHolderId: 'usr-4',
-      currentHolderName: 'Priya Sharma',
-      status: 'requested',
-      reason: 'Urgent design render benchmark project required for client demo.',
-      timestamp: '2026-07-25T14:00:00Z'
-    }
-  ],
-  resources: [
-    {
-      id: 'res-1',
-      name: 'Executive Boardroom B2',
-      type: 'room',
-      location: 'Building A, Floor 2',
-      capacity: 16,
-      isAvailable: true,
-      createdAt: '2026-01-10T08:00:00Z'
-    },
-    {
-      id: 'res-2',
-      name: 'Engineering Sprint Room 104',
-      type: 'room',
-      location: 'Building B, Floor 1',
-      capacity: 8,
-      isAvailable: true,
-      createdAt: '2026-01-10T08:00:00Z'
-    },
-    {
-      id: 'res-3',
-      name: 'Company EV Shuttle Van (Asset AF-V01)',
-      type: 'vehicle',
-      location: 'Underground Garage Bay 12',
-      capacity: 7,
-      isAvailable: true,
-      createdAt: '2026-01-10T08:00:00Z'
-    },
-    {
-      id: 'res-4',
-      name: 'Portable 3D Laser Scanner',
-      type: 'equipment',
-      location: 'R&D Equipment Locker',
-      capacity: 1,
-      isAvailable: true,
-      createdAt: '2026-01-10T08:00:00Z'
-    }
-  ],
-  bookings: [
-    {
-      id: 'bk-1',
-      resourceId: 'res-1',
-      resourceName: 'Executive Boardroom B2',
-      bookedByUserId: 'usr-3',
-      bookedByUserName: 'Michael Chen',
-      startTime: new Date(Date.now() + 3600000 * 2).toISOString(), // 2 hours from now
-      endTime: new Date(Date.now() + 3600000 * 4).toISOString(),   // 4 hours from now
-      purpose: 'Q3 Product Strategy & Resource Review',
-      status: 'upcoming',
-      createdAt: '2026-07-25T10:00:00Z'
-    }
-  ]
+// Initial Empty Database Schema
+const emptyDb: DatabaseSchema = {
+  assetCounter: 0,
+  departments: [],
+  categories: [],
+  users: [],
+  assets: [],
+  history: [],
+  transfers: [],
+  resources: [],
+  bookings: []
 };
 
 // Database persistence helper
@@ -316,11 +143,11 @@ function loadDB(): DatabaseSchema {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
       return JSON.parse(data);
     }
-    fs.writeFileSync(DB_FILE, JSON.stringify(initialSeed, null, 2));
-    return initialSeed;
+    fs.writeFileSync(DB_FILE, JSON.stringify(emptyDb, null, 2));
+    return emptyDb;
   } catch (err) {
-    console.error('Failed to load DB, falling back to initial seed:', err);
-    return initialSeed;
+    console.error('Failed to load DB file:', err);
+    return emptyDb;
   }
 }
 

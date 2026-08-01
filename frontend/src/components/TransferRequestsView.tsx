@@ -3,26 +3,31 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
-  XCircle
+  XCircle,
+  AlertCircle
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { TransferRequest } from '../types';
+import { getFriendlyErrorMessage } from '../lib/errorUtils';
 
 export const TransferRequestsView: React.FC = () => {
   const { currentUser, hasRole } = useAuth();
   const [transfers, setTransfers] = useState<TransferRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchTransfers = async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await api.getTransfers();
       setTransfers(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load transfers:', err);
+      setError(getFriendlyErrorMessage(err, 'Failed to fetch transfer requests from Firestore'));
     } finally {
       setLoading(false);
     }
@@ -86,6 +91,24 @@ export const TransferRequestsView: React.FC = () => {
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-bold">Failed to load Transfer Requests</h4>
+              <p className="text-xs text-rose-700 mt-0.5">{error}</p>
+            </div>
+          </div>
+          <button
+            onClick={fetchTransfers}
+            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Retry
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">

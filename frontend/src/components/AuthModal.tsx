@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { Department } from '../types';
+import { getFriendlyErrorMessage } from '../lib/errorUtils';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -23,7 +24,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   useEffect(() => {
     if (isOpen) {
-      api.getDepartments().then(setDepartments).catch(() => {});
+      api.getDepartments().then(setDepartments).catch((err) => {
+        console.error('Failed to load departments in AuthModal:', err);
+      });
       // Reset form on open
       setErrorMsg('');
       setPassword('');
@@ -63,24 +66,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       }
       onClose();
     } catch (err: any) {
-      // Parse Firebase error messages
-      let message = err.message || 'Authentication failed';
-      
-      if (message.includes('auth/email-already-in-use')) {
-        message = 'This email is already registered. Please sign in.';
-      } else if (message.includes('auth/invalid-email')) {
-        message = 'Please enter a valid email address.';
-      } else if (message.includes('auth/weak-password')) {
-        message = 'Password should be at least 6 characters.';
-      } else if (message.includes('auth/user-not-found')) {
-        message = 'No account found with this email. Please sign up.';
-      } else if (message.includes('auth/wrong-password') || message.includes('auth/invalid-credential')) {
-        message = 'Incorrect email or password.';
-      } else if (message.includes('auth/too-many-requests')) {
-        message = 'Too many failed attempts. Please try again later.';
-      }
-      
-      setErrorMsg(message);
+      setErrorMsg(getFriendlyErrorMessage(err, 'Authentication failed'));
     } finally {
       setSubmitting(false);
     }

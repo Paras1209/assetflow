@@ -17,6 +17,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { Asset, AssetCategory, AssetCondition, AssetStatus, Department, HistoryEvent, User } from '../types';
+import { getFriendlyErrorMessage } from '../lib/errorUtils';
 
 interface AssetDirectoryViewProps {
   isRegisterModalOpen: boolean;
@@ -37,6 +38,7 @@ export const AssetDirectoryView: React.FC<AssetDirectoryViewProps> = ({
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -83,6 +85,7 @@ export const AssetDirectoryView: React.FC<AssetDirectoryViewProps> = ({
   const loadData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [astList, catList, deptList, usrList] = await Promise.all([
         api.getAssets({
           search: searchQuery,
@@ -99,8 +102,9 @@ export const AssetDirectoryView: React.FC<AssetDirectoryViewProps> = ({
       setCategories(catList);
       setDepartments(deptList);
       setUsers(usrList);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load assets:', err);
+      setError(getFriendlyErrorMessage(err, 'Failed to fetch assets and options from Firestore'));
     } finally {
       setLoading(false);
     }
@@ -343,6 +347,24 @@ export const AssetDirectoryView: React.FC<AssetDirectoryViewProps> = ({
           </div>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-bold">Failed to load Asset directory</h4>
+              <p className="text-xs text-rose-700 mt-0.5">{error}</p>
+            </div>
+          </div>
+          <button
+            onClick={loadData}
+            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Retry
+          </button>
+        </div>
+      )}
 
       {/* Asset Table */}
       {loading ? (

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
-import { firebaseAuth, userService, seedService } from '../services/firebaseService';
+import { firebaseAuth, userService } from '../services/firebaseService';
 import { Role, User } from '../types';
 
 interface AuthContextType {
@@ -45,13 +45,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => unsubscribe();
   }, []);
-
-  // Seed initial data on first load (only once, when user is authenticated)
-  useEffect(() => {
-    if (initialized && !loading && firebaseUser) {
-      seedService.seedInitialData().catch(console.error);
-    }
-  }, [initialized, loading, firebaseUser]);
 
   const login = async (email: string, password: string) => {
     setLoading(true);

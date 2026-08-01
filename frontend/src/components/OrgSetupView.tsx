@@ -6,12 +6,14 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
-  X
+  X,
+  AlertCircle
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { AssetCategory, Department, Role, User } from '../types';
+import { getFriendlyErrorMessage } from '../lib/errorUtils';
 
 export const OrgSetupView: React.FC = () => {
   const { refreshCurrentUser } = useAuth();
@@ -21,6 +23,7 @@ export const OrgSetupView: React.FC = () => {
   const [categories, setCategories] = useState<AssetCategory[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   // New Dept Form
   const [isNewDeptOpen, setIsNewDeptOpen] = useState(false);
@@ -43,6 +46,7 @@ export const OrgSetupView: React.FC = () => {
   const loadData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [deptList, catList, usrList] = await Promise.all([
         api.getDepartments(),
         api.getCategories(),
@@ -51,8 +55,9 @@ export const OrgSetupView: React.FC = () => {
       setDepartments(deptList);
       setCategories(catList);
       setUsers(usrList);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load organization data:', err);
+      setError(getFriendlyErrorMessage(err, 'Failed to load organization data from Firestore'));
     } finally {
       setLoading(false);
     }
@@ -141,6 +146,24 @@ export const OrgSetupView: React.FC = () => {
           Admin portal to manage departments, asset categories, and assign roles from the employee directory.
         </p>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-bold">Failed to load Organization data</h4>
+              <p className="text-xs text-rose-700 mt-0.5">{error}</p>
+            </div>
+          </div>
+          <button
+            onClick={loadData}
+            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Retry
+          </button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-slate-200">
